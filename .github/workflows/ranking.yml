@@ -2,10 +2,11 @@ name: Ranking
 
 on:
   schedule:
-    # Klo 21.15 Suomen aikaa. Cron on UTC:ssä, joten molemmat ajat ovat mukana
-    # ja tarkista-job päästää läpi sen, joka osuu voimassa olevaan aikaan.
-    - cron: "15 18 * * *"  # kesäaika (UTC+3)
-    - cron: "15 19 * * *"  # talviaika (UTC+2)
+    # Laskenta torstaisin klo 21.15 Suomen aikaa. GitHub käynnistää ajastukset
+    # jopa 8 h myöhässä, joten ajo käynnistetään 10 h etuajassa ja odota-jobit
+    # odottavat tavoiteaikaan. Jobeja on kaksi, koska yksi saa kestää enintään 6 h.
+    - cron: "17 11 * * 4"
+      timezone: "Europe/Helsinki"
   workflow_dispatch:
   repository_dispatch:
     types: [uusi-era]
@@ -15,32 +16,31 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: ranking
-  cancel-in-progress: false
-
 jobs:
-  tarkista:
+  odota:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    outputs:
-      aja: ${{ steps.aika.outputs.aja }}
-    steps:
-      - id: aika
-        env:
-          AJASTUS: ${{ github.event.schedule }}
-        run: |
-          siirto=$(TZ=Europe/Helsinki date +%z)
-          if [ -z "$AJASTUS" ] ||
-             { [ "$AJASTUS" = "15 18 * * *" ] && [ "$siirto" = "+0300" ]; } ||
-             { [ "$AJASTUS" = "15 19 * * *" ] && [ "$siirto" = "+0200" ]; }; then
-            echo "aja=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "aja=false" >> "$GITHUB_OUTPUT"
-          fi
+    steps: &odotus
+      - run: |
+          read -r paiva h m s <<< "$(TZ=Europe/Helsinki date '+%u %H %M %S')"
+          jaljella=$(( 21*3600 + 15*60 - (10#$h*3600 + 10#$m*60 + 10#$s) ))
+          # Jos tavoiteaika meni jo, lasketaan heti
+          if [ "$paiva" != 4 ] || [ "$jaljella" -le 0 ]; then exit 0; fi
+          sleep "$(( jaljella < 19800 ? jaljella : 19800 ))"  # enintään 5,5 h
+
+  odota-lisaa:
+    needs: odota
+    runs-on: ubuntu-latest
+    steps: *odotus
 
   laske:
-    needs: tarkista
-    if: needs.tarkista.outputs.aja == 'true'
+    needs: odota-lisaa
+    # Käsin ja repository_dispatchilla käynnistetty ajo ohittaa odotuksen
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.odota-lisaa.result == 'success') }}
+    # Vain laskennassa, jotta odottava ajo ei estä käsin käynnistettyä
+    concurrency:
+      group: ranking
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment:
       name: github-pages
