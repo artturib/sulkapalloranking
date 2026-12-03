@@ -222,12 +222,6 @@ footer { color: var(--ink-3); font-size: .85rem; }
       <div class="chart" id="fat-forest"></div>
     </div>
     <div class="panel">
-      <h3>Arvion kehitys</h3>
-      <p class="muted small">Pelaajakohtainen kerroin (suhteessa muihin) sellaisena kuin se oli kunkin pelivuoron jälkeen, laskettuna vain siihen asti kertyneestä datasta. Kerroin saa muuttua viikosta toiseen, jos kunto kehittyy: muutosnopeus η valitaan datasta. Kun dataa kertyy, epävarmuus kapenee ja näkyy, asettuuko arvio nollan ylä- vai alapuolelle. Vie hiiri nimen päälle, niin näet epävarmuusvälin.</p>
-      <div class="legend" id="fat-hist-legend"></div>
-      <div class="chart" id="fat-hist"></div>
-    </div>
-    <div class="panel">
       <h3>Pärjääminen illan kulussa</h3>
       <div class="toolbar">
         <div class="seg" role="group" aria-label="Arvio">
@@ -601,16 +595,6 @@ function niceStep(x) { const e = Math.pow(10, Math.floor(Math.log10(x))); const 
     });
     document.getElementById("fat-forest").innerHTML = `<div class="scroll"><svg viewBox="0 0 ${W} ${H}" style="min-width:560px" role="img" aria-label="Pelaajakohtainen jaksaminen">${g}</svg></div>`;
   })();
-
-  // Evolution of the unshrunk estimates week by week (Kalman smoother)
-  lineChart({
-    chartEl: document.getElementById("fat-hist"), legendEl: document.getElementById("fat-hist-legend"),
-    label: "Jaksamisarvion kehitys", xs: D.viikot.map(w => w.viikko), xLabel: weekLabel, tipTitle: w => `Data ${weekLabel(w)} asti`,
-    bandK: 1.96, allMarkers: true,
-    fmt: p => `${ppe(p.v)} ± ${num(1.96 * p.s, 1)}`,
-    series: J.kutistamaton.map(d => d.pelaaja).map(p => ({ key: p, color: colorOf(p),
-      pts: K.kutistamaton_ajantasa[p].map(r => ({ x: r.viikko, v: r.jaksaminen * PP, s: r.jaksaminen_sd * PP })) })),
-  });
 
   // Performance over the night: own (unshrunk) or pooled model, latest week
   const xsN = Array.from({ length: J.max_x }, (_, i) => i + 1);

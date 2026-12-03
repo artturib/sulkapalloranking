@@ -433,7 +433,6 @@ def kalman_malli(erat, pelaajat, odotettu):
     tau = max(tau_haku, key=lambda t: (round(t[1], 6), -t[0]))[0]
 
     _, viikot, vapaa = kalman(erat, pelaajat, gamma, eta, TAU_VAPAA, c)
-    _, _, vapaa_ajantasa = kalman(erat, pelaajat, gamma, eta, TAU_VAPAA, c, tasoita=False)
     _, _, kutistettu = kalman(erat, pelaajat, gamma, eta, tau, c)
 
     # Havainnot: toteutunut − TTT:n odottama pallo-osuus, pelaajan erän järjestysnumeron mukaan.
@@ -452,7 +451,6 @@ def kalman_malli(erat, pelaajat, odotettu):
         "haku": [{"gamma": g, "eta": h, "log_evidenssi": v} for g, h, v in haku],
         "tau_haku": [{"tau": t, "log_evidenssi": v} for t, v in tau_haku],
         "kutistamaton": _kalman_raportti(pelaajat, viikot, vapaa, ensimmainen),
-        "kutistamaton_ajantasa": _kalman_raportti(pelaajat, viikot, vapaa_ajantasa, ensimmainen),
         "kutistettu": _kalman_raportti(pelaajat, viikot, kutistettu, ensimmainen),
         "havainnot": havainnot,
     }
