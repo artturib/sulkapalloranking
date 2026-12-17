@@ -39,6 +39,7 @@ DATA_URL_TIEDOSTO = ROOT / ".data_url"
 BETA = 1.0
 MU0, SIGMA0 = 0.0, 6.0
 GAMMAS = [0.0, 0.005, 0.01, 0.02, 0.05, 0.1]
+KESKITYS = "vakioporukka"   # osa välimuistin avainta: vaihda, jos keskitystapa muuttuu
 
 
 # ---------------------------------------------------------------- data
@@ -126,14 +127,23 @@ def ttt_pelit(erat):
 
 
 def _keskitetyt(h):
-    """Pelaajien μ erotuksina viikon keskiarvosta sekä σ, joka viikolle."""
+    """Pelaajien μ erotuksina vakioporukan keskiarvosta sekä σ, joka viikolle.
+
+    Vakioporukka = ensimmäisen peliviikon pelaajat. Vertailujoukko on aina sama
+    riippumatta siitä, ketkä viikolla pelasivat: muuten nollataso siirtyisi
+    kokoonpanon mukana, eivätkä eri viikkojen luvut olisi vertailukelpoisia.
+    Poissa olleelta käytetään hänen viimeisintä arviotaan.
+    """
     viikoittain = {}
     for p, c in h.learning_curves().items():
         for t, g in c:
             viikoittain.setdefault(t, {})[p] = (g.mu, g.sigma)
+    vakiot = {}
     out = {}
-    for t, d in viikoittain.items():
-        ka = sum(m for m, _ in d.values()) / len(d)
+    for i, t in enumerate(sorted(viikoittain)):
+        d = viikoittain[t]
+        vakiot.update({p: m for p, (m, _) in d.items() if i == 0 or p in vakiot})
+        ka = sum(vakiot.values()) / len(vakiot)
         for p, (m, s) in d.items():
             out[(t, p)] = (m - ka, s)
     return out
@@ -189,7 +199,7 @@ def tila_ennen_viikkoa(erat, w, gamma, valimuisti):
     if not aiemmat:
         return {}
     avain = hashlib.sha1(json.dumps(
-        [gamma, BETA, SIGMA0] + [[e["viikko"], e["a"], e["b"], e["pa"], e["pb"]] for e in aiemmat]
+        [KESKITYS, gamma, BETA, SIGMA0] + [[e["viikko"], e["a"], e["b"], e["pa"], e["pb"]] for e in aiemmat]
     ).encode()).hexdigest()
     if avain not in valimuisti:
         valimuisti[avain] = viimeisimmat(kayrat_keskitetyt(sovita_ttt(aiemmat, gamma)))
